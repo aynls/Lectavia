@@ -12,7 +12,7 @@ use crate::{
     media::{MediaSource, prepare_audio},
     models::{OrganizationOptions, join_transcript, organize, transcribe_chunk},
     output::{OutputLabels, create_output_directory, prepare_output, validate_output_directory},
-    settings::{AsrConnection, read_model_settings},
+    settings::{AsrConnection, read_audio_chunk_seconds, read_model_settings},
     video::{VideoPreview, choose_parts, inspect, parse_source},
 };
 
@@ -289,12 +289,26 @@ impl Tasks {
                     .filter(|settings| settings.asr.is_configured())
                     .ok_or("mcp.asrSettings")?;
                 let cache = self.0.cache.path();
-                let audio = match self.part(id, index, |part| part.audio.clone())? {
+                let chunk_seconds = read_audio_chunk_seconds().await?;
+                let audio = match self.part(id, index, |part| {
+                    if part
+                        .audio
+                        .as_ref()
+                        .is_some_and(|audio| audio.chunk_seconds == chunk_seconds)
+                    {
+                        return part.audio.clone();
+                    }
+                    part.audio = None;
+                    part.transcription = None;
+                    part.progress.phase = Some(Phase::Audio);
+                    None
+                })? {
                     Some(audio) => audio,
                     None => {
-                        self.part(id, index, |part| part.progress.phase = Some(Phase::Audio))?;
-                        let audio =
-                            Arc::new(prepare_audio(&self.0.tools, cache, source.clone()).await?);
+                        let audio = Arc::new(
+                            prepare_audio(&self.0.tools, cache, source.clone(), chunk_seconds)
+                                .await?,
+                        );
                         self.part(id, index, |part| part.audio = Some(audio.clone()))?;
                         audio
                     }

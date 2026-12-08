@@ -18,7 +18,7 @@ use crate::{
         OutputFormat, OutputLabels, create_output_directory, validate_output_directory,
         write_output,
     },
-    settings::{APP_IDENTIFIER, ModelSettings, read_model_settings},
+    settings::{APP_IDENTIFIER, ModelSettings, read_audio_chunk_seconds, read_model_settings},
     video::{VideoPart, choose_parts, inspect, parse_source},
 };
 
@@ -78,7 +78,9 @@ impl Job {
             None => report(self.locale.text(key)),
         };
         phase("task.phase.audio");
-        let audio = prepare_audio(&self.tools, self.cache.path(), part.source).await?;
+        let chunk_seconds = read_audio_chunk_seconds().await?;
+        let audio =
+            prepare_audio(&self.tools, self.cache.path(), part.source, chunk_seconds).await?;
 
         phase("task.phase.transcription");
         let transcript = transcribe(self.cache.path(), &audio.files, &self.settings.asr).await;

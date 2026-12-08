@@ -131,6 +131,7 @@ async fn send_request(request: RequestBuilder, task: &'static str) -> Result<Res
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => "error.httpAccess",
             StatusCode::NOT_FOUND => "error.httpNotFound",
             StatusCode::PAYMENT_REQUIRED => "error.httpPayment",
+            StatusCode::PAYLOAD_TOO_LARGE if task == "model.purpose.asr" => "error.asrHttpLarge",
             StatusCode::PAYLOAD_TOO_LARGE => "error.httpLarge",
             StatusCode::TOO_MANY_REQUESTS => "error.httpRate",
             _ if status.is_redirection() => "error.httpRedirect",

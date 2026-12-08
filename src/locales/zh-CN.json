@@ -285,6 +285,7 @@
   "error.httpNotFound": "请检查 API 地址 和模型 ID。",
   "error.httpPayment": "请检查供应商账户额度。",
   "error.httpLarge": "输入超出了模型供应商的大小限制。",
+  "error.asrHttpLarge": "音频分片超出了服务商的大小限制。请在设置中缩短切片时长后重试。",
   "error.httpRate": "请求过快或额度不足，请稍后重试或检查账户额度。",
   "error.httpRedirect": "请填写供应商最终提供服务的 API 地址。",
   "error.httpServer": "模型供应商暂时不可用，请稍后重试。",

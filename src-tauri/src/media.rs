@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use crate::{error::AppError, settings::read_audio_chunk_seconds};
+use crate::{error::AppError, settings::AudioChunkSeconds};
 use reqwest::{Client, Url, header, redirect::Policy};
 use serde_json::Value;
 #[cfg(feature = "desktop")]
@@ -27,6 +27,8 @@ pub enum MediaSource {
 pub struct PreparedAudio {
     scratch: TempDir,
     pub files: Vec<PathBuf>,
+    #[cfg(feature = "desktop")]
+    pub chunk_seconds: AudioChunkSeconds,
 }
 
 impl PreparedAudio {
@@ -393,8 +395,8 @@ pub async fn prepare_audio(
     tools: &MediaTools,
     cache_dir: &Path,
     source: MediaSource,
+    chunk_seconds: AudioChunkSeconds,
 ) -> Result<PreparedAudio, AppError> {
-    let chunk_seconds = read_audio_chunk_seconds().await?;
     let ffmpeg = require_ffmpeg(tools)?;
     let root = cache_dir.join("media");
     fs::create_dir_all(root.as_path())
@@ -478,5 +480,10 @@ pub async fn prepare_audio(
         return Err("error.noAudio".into());
     }
 
-    Ok(PreparedAudio { scratch, files })
+    Ok(PreparedAudio {
+        scratch,
+        files,
+        #[cfg(feature = "desktop")]
+        chunk_seconds,
+    })
 }

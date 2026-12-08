@@ -285,6 +285,7 @@
   "error.httpNotFound": "Check the API URL and model ID.",
   "error.httpPayment": "Check your account balance with the provider.",
   "error.httpLarge": "The input exceeds the model provider’s size limit.",
+  "error.asrHttpLarge": "The audio chunk exceeds the provider’s size limit. Set a shorter chunk length in Settings and retry.",
   "error.httpRate": "The request rate or quota limit was reached. Try again later or check your account quota.",
   "error.httpRedirect": "Enter the provider’s final API URL.",
   "error.httpServer": "The model provider is temporarily unavailable. Try again later.",

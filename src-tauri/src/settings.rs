@@ -10,6 +10,7 @@ pub const APP_IDENTIFIER: &str = env!("LECTAVIA_APP_IDENTIFIER");
 const DEFAULT_AUDIO_CHUNK_SECONDS: &str = "1200";
 const MIN_AUDIO_CHUNK_SECONDS: u64 = 60;
 
+#[derive(PartialEq)]
 pub struct AudioChunkSeconds(String);
 
 impl AudioChunkSeconds {
