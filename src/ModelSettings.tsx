@@ -56,7 +56,14 @@ function needsOrganizationModel(value: ModelSettingsValue, required: boolean) {
 function validateSettings(
   value: ModelSettingsValue,
   requireOrganization: boolean,
+  retryPurpose?: ModelPurpose,
 ): SettingsErrors {
+  if (retryPurpose) {
+    return {
+      asr: retryPurpose === "asr" ? validateModelConnection(value.asr) : {},
+      llm: retryPurpose === "llm" ? validateModelConnection(value.llm) : {},
+    };
+  }
   return {
     asr: validateModelConnection(value.asr),
     llm: needsOrganizationModel(value, requireOrganization)
@@ -565,10 +572,15 @@ export function ModelSettings({
   const [draft, setDraft] = useState(savedValue);
   const [error, setError] = useState<Message>();
   const [validation, setValidation] = useState<SettingsErrors>();
-  const requireOrganization = retryAfterSave || purpose === "llm";
+  const retryPurpose = retryAfterSave ? purpose : undefined;
+  const requireOrganization = purpose === "llm";
   const [focus, setFocus] = useState<ModelSettingsFocus | undefined>(() => {
     if (!focusOnOpen) return;
-    const errors = validateSettings(savedValue, requireOrganization);
+    const errors = validateSettings(
+      savedValue,
+      requireOrganization,
+      retryPurpose,
+    );
     if (purpose) {
       return {
         purpose,
@@ -634,7 +646,7 @@ export function ModelSettings({
     event.preventDefault();
     if (saving || loading) return;
 
-    const errors = validateSettings(draft, requireOrganization);
+    const errors = validateSettings(draft, requireOrganization, retryPurpose);
     const invalidField = firstInvalidSetting(errors);
     if (invalidField) {
       setError(undefined);
@@ -645,14 +657,17 @@ export function ModelSettings({
 
     const next = {
       ...draft,
-      llm: {
-        ...draft.llm,
-        reasoningEffort: draft.llm.reasoningEfforts?.includes(
-          draft.llm.reasoningEffort ?? "",
-        )
-          ? draft.llm.reasoningEffort
-          : undefined,
-      },
+      llm:
+        retryPurpose === "asr"
+          ? savedValue.llm
+          : {
+              ...draft.llm,
+              reasoningEffort: draft.llm.reasoningEfforts?.includes(
+                draft.llm.reasoningEffort ?? "",
+              )
+                ? draft.llm.reasoningEffort
+                : undefined,
+            },
     };
     setError(undefined);
     try {
@@ -697,7 +712,7 @@ export function ModelSettings({
           className="settings-body settings-model-body"
           disabled={saving}
         >
-          {modelPurposes.map((purpose) => (
+          {(retryPurpose ? [retryPurpose] : modelPurposes).map((purpose) => (
             <ProviderFields
               key={`${purpose}-${session}`}
               connection={draft[purpose]}
