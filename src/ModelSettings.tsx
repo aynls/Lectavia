@@ -49,26 +49,33 @@ function firstInvalidField(errors: ModelConnectionErrors) {
   return connectionFields.find((field) => errors[field]);
 }
 
-function needsOrganizationModel(value: ModelSettingsValue, required: boolean) {
-  return required || Boolean(value.llm.apiKey.trim() || value.llm.model.trim());
+function requiredConnections(
+  value: ModelSettingsValue,
+  purpose?: ModelPurpose,
+  retryAfterSave?: boolean,
+) {
+  if (retryAfterSave && purpose) {
+    return { asr: purpose === "asr", llm: purpose === "llm" };
+  }
+  const llm =
+    purpose === "llm" ||
+    Boolean(value.llm.apiKey.trim() || value.llm.model.trim());
+  return {
+    asr:
+      purpose === "asr" ||
+      !llm ||
+      Boolean(value.asr.apiKey.trim() || value.asr.model.trim()),
+    llm,
+  };
 }
 
 function validateSettings(
   value: ModelSettingsValue,
-  requireOrganization: boolean,
-  retryPurpose?: ModelPurpose,
+  required: Record<ModelPurpose, boolean>,
 ): SettingsErrors {
-  if (retryPurpose) {
-    return {
-      asr: retryPurpose === "asr" ? validateModelConnection(value.asr) : {},
-      llm: retryPurpose === "llm" ? validateModelConnection(value.llm) : {},
-    };
-  }
   return {
-    asr: validateModelConnection(value.asr),
-    llm: needsOrganizationModel(value, requireOrganization)
-      ? validateModelConnection(value.llm)
-      : {},
+    asr: required.asr ? validateModelConnection(value.asr) : {},
+    llm: required.llm ? validateModelConnection(value.llm) : {},
   };
 }
 
@@ -573,14 +580,10 @@ export function ModelSettings({
   const [error, setError] = useState<Message>();
   const [validation, setValidation] = useState<SettingsErrors>();
   const retryPurpose = retryAfterSave ? purpose : undefined;
-  const requireOrganization = purpose === "llm";
+  const required = requiredConnections(draft, purpose, retryAfterSave);
   const [focus, setFocus] = useState<ModelSettingsFocus | undefined>(() => {
     if (!focusOnOpen) return;
-    const errors = validateSettings(
-      savedValue,
-      requireOrganization,
-      retryPurpose,
-    );
+    const errors = validateSettings(savedValue, required);
     if (purpose) {
       return {
         purpose,
@@ -646,7 +649,7 @@ export function ModelSettings({
     event.preventDefault();
     if (saving || loading) return;
 
-    const errors = validateSettings(draft, requireOrganization, retryPurpose);
+    const errors = validateSettings(draft, required);
     const invalidField = firstInvalidSetting(errors);
     if (invalidField) {
       setError(undefined);
@@ -727,10 +730,7 @@ export function ModelSettings({
                 }))
               }
               purpose={purpose}
-              required={
-                purpose === "asr" ||
-                needsOrganizationModel(draft, requireOrganization)
-              }
+              required={required[purpose]}
             />
           ))}
         </fieldset>

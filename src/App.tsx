@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -37,7 +38,11 @@ import {
   type MediaInfo,
 } from "./media";
 import { ModelSettings, type ModelSettingsValue } from "./ModelSettings";
-import type { ModelPurpose } from "./models";
+import {
+  validateModelConnection,
+  type ModelConnection,
+  type ModelPurpose,
+} from "./models";
 import { outputLanguages } from "./output-language";
 import { SettingsPage } from "./SettingsPage";
 import { TaskList } from "./TaskList";
@@ -68,6 +73,13 @@ type SettingsEntry =
 const desktop = isTauri();
 const FOLDER_STORAGE_KEY = "lectavia.output-directory";
 const queue = new TaskQueue();
+const modelPurposes = ["asr", "llm"] as const;
+
+function modelReady(connection?: ModelConnection) {
+  if (!connection) return false;
+  const errors = validateModelConnection(connection);
+  return !errors.baseUrl && !errors.apiKey && !errors.model;
+}
 
 function rememberedFolder(): string {
   try {
@@ -142,9 +154,11 @@ export default function App({
   const selected = new Set(selectedParts);
   const localMedia = media?.source.kind === "local";
   const folderReady = folderStatus === "ready" && Boolean(folder);
-  const modelsReady = Boolean(
-    settings?.llm.model.trim() && settings.llm.apiKey.trim(),
-  );
+  const modelReadiness = {
+    asr: modelReady(settings?.asr),
+    llm: modelReady(settings?.llm),
+  };
+  const modelsReady = modelReadiness.asr && modelReadiness.llm;
   const canGenerate = Boolean(
     desktop &&
     !previewing &&
@@ -1072,18 +1086,38 @@ export default function App({
               )}
               {(settings || nextStep || desktop) && (
                 <div className="action-details">
-                  {settings && (
-                    <dl className="model-summary">
-                      <dt>{t("model.purpose.asr")}</dt>
-                      <dd>
-                        <code>{settings.asr.model}</code>
-                      </dd>
-                      <dt>{t("model.purpose.llm")}</dt>
-                      <dd>
-                        <code>
-                          {settings.llm.model || t("model.notConfigured")}
-                        </code>
-                      </dd>
+                  {desktop && (
+                    <dl className="model-summary" id="workspace-model-status">
+                      {modelPurposes.map((purpose) => (
+                        <Fragment key={purpose}>
+                          <dt>{t(`model.purpose.${purpose}`)}</dt>
+                          <dd>
+                            {modelReadiness[purpose] ? (
+                              <code>{settings?.[purpose].model}</code>
+                            ) : (
+                              <button
+                                type="button"
+                                className="quiet readiness-action"
+                                aria-label={t("workspace.configureModel", {
+                                  purpose: t(`model.purpose.${purpose}`),
+                                })}
+                                onClick={(event) => {
+                                  const button = event.currentTarget;
+                                  openSettings(
+                                    { kind: "models", purpose },
+                                    () => {
+                                      if (button.isConnected) button.focus();
+                                      else composer.current?.focus();
+                                    },
+                                  );
+                                }}
+                              >
+                                {t("workspace.setupModel")}
+                              </button>
+                            )}
+                          </dd>
+                        </Fragment>
+                      ))}
                     </dl>
                   )}
                   {nextStep && (
@@ -1094,21 +1128,6 @@ export default function App({
                       </p>
                     </div>
                   )}
-                  {desktop && !modelsReady && (
-                    <button
-                      type="button"
-                      className="quiet readiness-action"
-                      onClick={() =>
-                        openSettings(
-                          { kind: "models", purpose: settings ? "llm" : "asr" },
-                          () => composer.current?.focus(),
-                        )
-                      }
-                    >
-                      <Icon name="settings" />
-                      {t("workspace.need.models")}
-                    </button>
-                  )}
                 </div>
               )}
               <button
@@ -1116,7 +1135,14 @@ export default function App({
                 className="primary generate"
                 disabled={!canGenerate && !queueing}
                 aria-disabled={queueing || undefined}
-                aria-describedby={nextStep ? "next-step" : undefined}
+                aria-describedby={
+                  [
+                    nextStep && "next-step",
+                    desktop && !modelsReady && "workspace-model-status",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
                 onClick={() => void generate()}
               >
                 <span>
