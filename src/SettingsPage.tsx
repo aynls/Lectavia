@@ -23,9 +23,11 @@ function focusHeading(heading: HTMLHeadingElement | null) {
 
 export function SettingsPage({
   focusTitle,
+  onAudioChunkSaved,
   children,
 }: {
   focusTitle: boolean;
+  onAudioChunkSaved?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -153,7 +155,7 @@ export function SettingsPage({
               </p>
             )}
           </form>
-          {isTauri() && <AudioChunkSettings />}
+          {isTauri() && <AudioChunkSettings onSaved={onAudioChunkSaved} />}
         </div>
         <McpSettings />
         {children}

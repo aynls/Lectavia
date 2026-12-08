@@ -174,6 +174,7 @@
   "task.retryStep": "再試行",
   "task.updateModels": "モデルを変更して再試行…",
   "task.changeFolder": "保存先を変更して再試行…",
+  "task.adjustAudioChunk": "チャンクを短くして再試行…",
   "task.restore": "タスクの設定を復元",
   "task.statusLabel": "{{title}}：{{status}}",
   "model.title": "モデル設定",

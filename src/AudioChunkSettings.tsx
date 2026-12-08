@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage, message, renderMessage, type Message } from "./i18n";
 
-export function AudioChunkSettings() {
+export function AudioChunkSettings({ onSaved }: { onSaved?: () => void }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const shouldFocus = useRef(Boolean(onSaved));
   const [seconds, setSeconds] = useState("");
   const [phase, setPhase] = useState<"loading" | "saving" | "idle">("loading");
   const [feedback, setFeedback] = useState<Message>();
@@ -30,6 +31,13 @@ export function AudioChunkSettings() {
     };
   }, []);
 
+  useEffect(() => {
+    if (phase === "idle" && shouldFocus.current) {
+      shouldFocus.current = false;
+      input.current?.focus();
+    }
+  }, [phase]);
+
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (phase !== "idle") return;
@@ -41,6 +49,7 @@ export function AudioChunkSettings() {
       });
       setSeconds(value);
       setFeedback(message("settings.savedAudioChunkSeconds"));
+      onSaved?.();
     } catch (error) {
       const failure = errorMessage(error, "error.saveAudioChunkSeconds");
       setFeedback(failure);
@@ -88,7 +97,7 @@ export function AudioChunkSettings() {
           }}
         />
         <button type="submit" disabled={phase !== "idle"}>
-          {t("settings.save")}
+          {t(onSaved ? "model.saveAndRetry" : "settings.save")}
         </button>
       </div>
       {feedback && (

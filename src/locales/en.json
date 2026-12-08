@@ -174,6 +174,7 @@
   "task.retryStep": "Retry",
   "task.updateModels": "Update models and retry…",
   "task.changeFolder": "Change folder and retry…",
+  "task.adjustAudioChunk": "Shorten chunks and retry…",
   "task.restore": "Restore task settings",
   "task.statusLabel": "{{title}}: {{status}}",
   "model.title": "Model settings",

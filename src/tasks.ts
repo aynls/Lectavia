@@ -14,7 +14,7 @@ interface TranscriptionProgress {
   total: number;
 }
 
-export type TaskRecovery = "asr" | "llm" | "outputDirectory";
+export type TaskRecovery = "asr" | "llm" | "audioChunk" | "outputDirectory";
 
 export interface PromptFile {
   name: string;
@@ -120,6 +120,11 @@ const directoryErrors = new Set<MessageKey>([
   "error.outputSave",
 ]);
 
+const audioChunkErrors = new Set<MessageKey>([
+  "error.audioChunkTooLarge",
+  "error.asrHttpLarge",
+]);
+
 function hasErrorKey(error: Message, keys: ReadonlySet<MessageKey>): boolean {
   return (
     keys.has(error.key) ||
@@ -134,6 +139,9 @@ function recoveryFor(
   phase: Phase | null,
 ): TaskRecovery | undefined {
   if (!error) return;
+  if (phase === "transcription" && hasErrorKey(error, audioChunkErrors)) {
+    return "audioChunk";
+  }
   if (
     (phase === "prepare" || phase === "output") &&
     hasErrorKey(error, directoryErrors)

@@ -183,8 +183,9 @@ function TaskCard({
   const canRetry =
     (failures > 0 || Boolean(task.error)) && !isUnfinished(task.status);
   const modelRecovery = task.recovery.find(
-    (action) => action !== "outputDirectory",
+    (action) => action === "asr" || action === "llm",
   );
+  const audioChunkRecovery = task.recovery.includes("audioChunk");
   const directoryRecovery = task.recovery.includes("outputDirectory");
 
   function focusTitle() {
@@ -260,10 +261,24 @@ function TaskCard({
           {t("task.changeFolder")}
         </button>
       )}
-      {canRetry && (
+      {audioChunkRecovery && (
         <button
           type="button"
           className={modelRecovery || directoryRecovery ? undefined : "primary"}
+          disabled={recovering}
+          onClick={() => void recover("audioChunk")}
+        >
+          {t("task.adjustAudioChunk")}
+        </button>
+      )}
+      {canRetry && (
+        <button
+          type="button"
+          className={
+            modelRecovery || audioChunkRecovery || directoryRecovery
+              ? undefined
+              : "primary"
+          }
           disabled={recovering}
           onClick={() => void retry()}
         >

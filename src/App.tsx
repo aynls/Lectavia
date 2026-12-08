@@ -57,6 +57,7 @@ type SourceMode = "link" | "local";
 type FolderStatus = "unselected" | "checking" | "ready" | "error";
 type SettingsEntry =
   | { kind: "general" }
+  | { kind: "audioChunk"; onRetry: () => Promise<void> }
   | {
       kind: "models";
       purpose?: ModelPurpose;
@@ -527,18 +528,27 @@ export default function App({
     action: TaskRecovery,
     onRetried: () => void,
   ) {
+    async function retryAfterSaving() {
+      try {
+        await queue.retry(task.id);
+      } catch (error) {
+        setFormError(errorMessage(error));
+      }
+    }
+
+    if (action === "audioChunk") {
+      openSettings(
+        { kind: "audioChunk", onRetry: retryAfterSaving },
+        onRetried,
+      );
+      return;
+    }
     if (action !== "outputDirectory") {
       openSettings(
         {
           kind: "models",
           purpose: action,
-          onRetry: async () => {
-            try {
-              await queue.retry(task.id);
-            } catch (error) {
-              setFormError(errorMessage(error));
-            }
-          },
+          onRetry: retryAfterSaving,
         },
         onRetried,
       );
@@ -627,7 +637,17 @@ export default function App({
         </div>
       </header>
       {settingsOpen && (
-        <SettingsPage focusTitle={settingsEntry.kind === "general"}>
+        <SettingsPage
+          focusTitle={settingsEntry.kind === "general"}
+          onAudioChunkSaved={
+            settingsEntry.kind === "audioChunk"
+              ? () => {
+                  void settingsEntry.onRetry();
+                  closeSettings();
+                }
+              : undefined
+          }
+        >
           <ModelSettings
             value={settings}
             saving={savingModels}
