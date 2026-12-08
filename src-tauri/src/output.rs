@@ -15,6 +15,8 @@ use tempfile::NamedTempFile;
 mod linux;
 
 const MAX_TITLE_UNITS: usize = 100;
+const MAX_COMPONENT_BYTES: usize = 255;
+const MAX_COLLISION_SUFFIX_BYTES: usize = usize::MAX.ilog10() as usize + 4;
 
 #[cfg_attr(feature = "mcp", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "desktop", derive(serde::Serialize))]
@@ -121,6 +123,10 @@ fn candidate(directory: &Path, stem: &str, extension: &str, number: usize) -> Pa
     }
 }
 
+fn fit_name(name: &str, limit: usize) -> &str {
+    name[..name.floor_char_boundary(limit)].trim_end_matches([' ', '.'])
+}
+
 fn already_present(error: &io::Error, path: &Path) -> bool {
     error.kind() == io::ErrorKind::AlreadyExists
         || (error.kind() == io::ErrorKind::PermissionDenied && path.symlink_metadata().is_ok())
@@ -133,10 +139,11 @@ pub async fn create_output_directory(
 ) -> Result<String, AppError> {
     let directory = selected_directory(&directory)?;
     let title = output_title(&title, &fallback_title);
+    let title = fit_name(&title, MAX_COMPONENT_BYTES - MAX_COLLISION_SUFFIX_BYTES);
     let mut number = 1;
 
     loop {
-        let path = candidate(directory, &title, "", number);
+        let path = candidate(directory, title, "", number);
         match fs::create_dir(&path) {
             Ok(()) => return Ok(path.to_string_lossy().into_owned()),
             Err(error) if already_present(&error, &path) => number += 1,
@@ -190,10 +197,12 @@ pub(crate) fn prepare_output(
 
     let title = output_title(title, &labels.fallback_title);
     let suffix = output_title(&labels.document_suffix, &labels.fallback_title);
-    let stem = match part_index {
-        Some(number) => format!("P{number:02}-{title}-{suffix}"),
-        None => format!("{title}-{suffix}"),
-    };
+    let part_prefix = part_index.map_or_else(String::new, |number| format!("P{number:02}-"));
+    let available =
+        MAX_COMPONENT_BYTES - MAX_COLLISION_SUFFIX_BYTES - extension.len() - part_prefix.len() - 1; // separator before the document suffix
+    let suffix = fit_name(&suffix, available / 2);
+    let title = fit_name(&title, available - suffix.len());
+    let stem = format!("{part_prefix}{title}-{suffix}");
 
     // Finish writing beside the final file before publishing it without replacing existing files.
     let mut pending = NamedTempFile::new_in(directory)
