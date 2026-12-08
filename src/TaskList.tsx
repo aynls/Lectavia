@@ -167,6 +167,9 @@ function TaskCard({
   const runningParts = task.parts.filter(
     (part) => part.status === "running",
   ).length;
+  const queuedParts = task.parts.filter(
+    (part) => part.status === "queued",
+  ).length;
   const phase =
     task.status === "running"
       ? singlePart?.status === "running"
@@ -205,6 +208,16 @@ function TaskCard({
     return phase
       ? t("task.phaseError", { phase: t(`task.phase.${phase}`), detail })
       : detail;
+  }
+
+  function describePhase(
+    phase: NonNullable<TaskPart["phase"]>,
+    part?: TaskPart,
+  ) {
+    const progress = part?.transcriptionProgress;
+    return phase === "transcription" && progress && progress.total > 1
+      ? t("task.transcriptionProgress", { ...progress })
+      : t(`task.phase.${phase}`);
   }
 
   async function retry(partId?: string, focusId?: string) {
@@ -304,22 +317,24 @@ function TaskCard({
       {phase && (
         <div className="task-progress">
           <p className="muted" role="status">
-            {t(`task.phase.${phase}`)}
+            {describePhase(phase, singlePart)}
           </p>
-          <div className="phase-track" aria-hidden="true">
-            {phases.map((phase, index) => (
-              <span
-                key={phase}
-                data-stage={
-                  index === stage
-                    ? "current"
-                    : index < stage
-                      ? "done"
-                      : undefined
-                }
-              />
-            ))}
-          </div>
+          {stage >= 0 && (
+            <div className="phase-track" aria-hidden="true">
+              {phases.map((phase, index) => (
+                <span
+                  key={phase}
+                  data-stage={
+                    index === stage
+                      ? "current"
+                      : index < stage
+                        ? "done"
+                        : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
       {task.error && (
@@ -339,6 +354,8 @@ function TaskCard({
               })}
               {runningParts > 0 &&
                 ` · ${t("task.runningParts", { count: runningParts })}`}
+              {queuedParts > 0 &&
+                ` · ${t("task.queuedParts", { count: queuedParts })}`}
             </span>
           </summary>
           <ul className="task-parts">
@@ -356,11 +373,9 @@ function TaskCard({
                   </span>
                   <div className="task-heading-actions">
                     <span className="task-status" data-status={part.status}>
-                      {t(
-                        part.status === "running" && part.phase
-                          ? `task.phase.${part.phase}`
-                          : `task.status.${part.status}`,
-                      )}
+                      {part.status === "running" && part.phase
+                        ? describePhase(part.phase, part)
+                        : t(`task.status.${part.status}`)}
                     </span>
                     {isUnfinished(part.status) && (
                       <button

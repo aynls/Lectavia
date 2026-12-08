@@ -6,7 +6,13 @@ import type { VideoPreview } from "./media";
 export type OutputFormat = "md" | "txt";
 type PartStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 type TaskStatus = PartStatus | "partial";
-type Phase = "inspect" | "audio" | "transcription" | "organization" | "output";
+type Phase =
+  "prepare" | "inspect" | "audio" | "transcription" | "organization" | "output";
+
+interface TranscriptionProgress {
+  done: number;
+  total: number;
+}
 
 export type TaskRecovery = "asr" | "llm" | "outputDirectory";
 
@@ -43,6 +49,7 @@ interface JobPart {
   number: number | null;
   status: PartStatus;
   phase: Phase | null;
+  transcription_progress?: TranscriptionProgress;
   error: Message | null;
   output_path: string | null;
   output_directory: string | null;
@@ -65,6 +72,7 @@ export interface TaskPart {
   readonly number?: number;
   readonly status: PartStatus;
   readonly phase?: Phase;
+  readonly transcriptionProgress?: TranscriptionProgress;
   readonly error?: Message;
   readonly outputPath?: string;
 }
@@ -126,7 +134,10 @@ function recoveryFor(
   phase: Phase | null,
 ): TaskRecovery | undefined {
   if (!error) return;
-  if (phase === "output" && hasErrorKey(error, directoryErrors)) {
+  if (
+    (phase === "prepare" || phase === "output") &&
+    hasErrorKey(error, directoryErrors)
+  ) {
     return "outputDirectory";
   }
   if (
@@ -157,6 +168,7 @@ function presentTask(job: JobSnapshot): Task {
       number: part.number ?? undefined,
       status: part.status,
       phase: part.phase ?? undefined,
+      transcriptionProgress: part.transcription_progress,
       error: part.error ?? undefined,
       outputPath: part.output_path ?? undefined,
     };

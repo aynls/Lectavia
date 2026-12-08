@@ -114,6 +114,7 @@ impl Status {
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Phase {
+    Prepare,
     Inspect,
     Audio,
     Transcription,
@@ -274,6 +275,7 @@ impl Job {
                     title: part.input.title.clone(),
                     status: part.progress.status,
                     phase: part.progress.phase,
+                    transcription_progress: part.transcription_progress(),
                     error: part.progress.error.clone(),
                     output_path: part.output_path.clone(),
                     output_directory: part.output_directory.clone(),
@@ -302,9 +304,17 @@ struct PartSnapshot {
     title: Option<String>,
     status: Status,
     phase: Option<Phase>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transcription_progress: Option<TranscriptionProgress>,
     error: Option<AppError>,
     output_path: Option<String>,
     output_directory: Option<String>,
+}
+
+#[derive(Serialize)]
+struct TranscriptionProgress {
+    done: usize,
+    total: usize,
 }
 
 enum Pending {
@@ -533,7 +543,7 @@ impl Tasks {
     fn start_preparation(&self, queue: &mut Queue, id: &str) {
         let job = queue.job_mut(id).expect("submitted job");
         job.preparation.status = Status::Running;
-        job.preparation.phase = Some(Phase::Output);
+        job.preparation.phase = Some(Phase::Prepare);
         let request = job.request.clone();
         let cancellation = job.preparation.cancellation.clone();
         queue.active += 1;

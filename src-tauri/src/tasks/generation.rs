@@ -5,7 +5,7 @@ use std::{
 
 use tokio::sync::Mutex;
 
-use super::{GenerationRequest, Mode, Phase, Status, Tasks};
+use super::{GenerationRequest, Mode, Part, Phase, Status, Tasks, TranscriptionProgress};
 use crate::{
     error::AppError,
     locale::Locale,
@@ -19,6 +19,18 @@ use crate::{
 pub(super) struct TranscriptionCheckpoint {
     connection: Arc<AsrConnection>,
     chunks: Vec<String>,
+}
+
+impl Part {
+    pub(super) fn transcription_progress(&self) -> Option<TranscriptionProgress> {
+        if self.progress.status != Status::Running {
+            return None;
+        }
+        Some(TranscriptionProgress {
+            done: self.transcription.as_ref()?.chunks.len(),
+            total: self.audio.as_ref()?.files.len(),
+        })
+    }
 }
 
 pub(super) struct PreparedJob {
