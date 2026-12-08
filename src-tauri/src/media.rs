@@ -417,7 +417,7 @@ pub async fn prepare_audio(
         ),
         MediaSource::Local { path } => {
             if !path.is_absolute() || !path.is_file() {
-                return Err("error.localVideoMissing".into());
+                return Err("error.localMediaMissing".into());
             }
             (path, false)
         }

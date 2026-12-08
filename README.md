@@ -5,10 +5,10 @@
 
   <p><strong>English</strong> · <a href="README-cn.md">简体中文</a> · <a href="README-jp.md">日本語</a></p>
 
-  <p><strong>Turn long videos into readable documents you can keep</strong></p>
+  <p><strong>Turn recordings and videos into readable documents you can keep</strong></p>
 
   <p>
-    Paste a Bilibili or YouTube link, or drop a local video into Lectavia. It extracts the audio, transcribes it,<br />
+    Paste a Bilibili or YouTube link, or select a local audio or video file. Lectavia prepares the audio, transcribes it,<br />
     and uses a large language model to correct transcription errors and organize it into a local <code>.md</code> or <code>.txt</code> study document.
   </p>
 
@@ -32,9 +32,9 @@
 
 Video is a good way to share information, but it takes time to skim, search, or revisit. Watching an hour-long lecture, technical talk, or interview at higher speed still takes time if you're taking notes by hand. Raw transcripts can also be hard to read when they contain filler words, awkward sentence breaks, and misrecognized terms.
 
-Lectavia turns a video into a document in three stages.
+Lectavia turns audio and video into documents in three stages.
 
-1. **Extract and split the audio.** Lectavia retrieves the audio from an online video or extracts it from a local video, then splits it into chunks for automatic speech recognition (ASR).
+1. **Prepare the audio.** Lectavia retrieves audio from an online video or reads it from a local media file, then splits it into chunks for automatic speech recognition (ASR).
 2. **Use the video context to edit the transcript.** A large language model (LLM) receives the full transcript along with the video title, part titles, and description. It uses that context to correct technical terms and transcription errors, organize spoken ideas, and format the document according to your instructions.
 3. **Save the document locally.** Lectavia writes a `.md` or `.txt` file that you can open directly in your editor of choice.
 
@@ -42,9 +42,9 @@ Lectavia turns a video into a document in three stages.
 
 ## Features
 
-### 🎬 Online and local videos, with batch processing for Bilibili parts
+### 🎬 Online videos and local media, with batch processing for Bilibili parts
 
-- **Supported sources.** Use Bilibili links (including `b23.tv` short links), YouTube links, or local video files (`MP4`, `MKV`, `WebM`, `MOV`, `M4V`, and `AVI`).
+- **Supported sources.** Use Bilibili links (including `b23.tv` short links), YouTube links, local video files (`MP4`, `MKV`, `WebM`, `MOV`, `M4V`, and `AVI`), or local audio files (`MP3`, `WAV`, `M4A`, `AAC`, `FLAC`, `OGG`/`OGA`, `Opus`, `WMA`, `AIFF`/`AIF`, and `M4B`).
 - **Choose which parts to process.** After you paste a Bilibili link and leave the input field, Lectavia loads the title and part list. Select any parts to add them to the queue together. Lectavia saves the documents in a folder named after the video.
 
 ### ✍️ Shape the document to fit your needs
@@ -63,14 +63,14 @@ Lectavia turns a video into a document in three stages.
 
 - **Desktop workspace.** Manage the task queue, cancel individual parts, retry failed tasks, and locate generated documents in your file manager.
 - **Built-in MCP service.** Enable HTTP or stdio in Settings so an AI agent in Claude Desktop, Claude Code, Cursor, or another MCP client can inspect videos, read transcripts, and generate summaries.
-- **Standalone `lectavia-cli`.** Use the saved model credentials to batch-convert videos into documents from a script without opening the desktop window.
+- **Standalone `lectavia-cli`.** Use the saved model credentials to batch-convert audio and video into documents from a script without opening the desktop window.
 
 ---
 
 ## Get started
 
 1. **Configure your models.** In **Model settings**, choose ElevenLabs, Groq, OpenAI, or OpenRouter for transcription. Enter an API key and select a model from the live catalog. Use **Custom OpenAI-compatible API** to supply your own full transcription URL. For document organization, enter the full API URL, API key, and model ID. Custom transcription and document organization also accept an optional model list URL.
-2. **Load a video.** Paste a Bilibili or YouTube link to load its title and any available parts, or select a local video file.
+2. **Choose a source.** Paste a Bilibili or YouTube link to load its title and any available parts, or select an audio or video file under **Local file**.
 3. **Generate a document.** Choose a local folder and an output format (`.md` or `.txt`). Optionally apply an instruction preset or enter additional instructions. Click **Generate document** to follow progress and open the generated files from the queue on the right.
 
 > **Tip.** If an audio chunk exceeds the 25 MB limit when processing a long video, shorten the default of 1200 seconds (20 minutes) under **Settings → Transcription audio chunk length**, then retry.
@@ -81,12 +81,12 @@ Lectavia turns a video into a document in three stages.
 
 Open **Settings → MCP service** in Lectavia and enable **HTTP** or **stdio**. You can configure HTTP to start with Lectavia. Use **Copy configuration** to copy the configuration for your chosen transport, then paste it into your agent client. Tasks submitted from the desktop and MCP share the same task list and concurrency limit.
 
-| Tool | Purpose |
-| :--- | :--- |
-| `inspect_video` | Read metadata for a local or online video, including the title and any Bilibili parts. |
-| `generate_document` | Submit an asynchronous generation task and return its `job_id`. Supply `video` with optional Bilibili parts, or supply existing `transcript_paths`. Use `mode: "document"` for an LLM-edited document or `mode: "transcript"` for a raw speech transcript. |
-| `get_job` | Retrieve the overall status, progress by stage for each part, errors, and the absolute local `output_path` of each generated document. |
-| `cancel_job` | Cancel an entire task or selected `part_ids`. Completed files are kept. |
+| Tool                | Purpose                                                                                                                                                                                                                                                                                                                  |
+| :------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inspect_video`     | Inspect a local audio or video file or an online video and list any Bilibili parts.                                                                                                                                                                                                                                      |
+| `generate_document` | Submit an asynchronous generation task and return its `job_id`. Pass a local audio or video file path or an online video URL in `video`, or provide existing `transcript_paths`. Use `parts` for Bilibili videos. Use `mode: "document"` for an LLM-edited document or `mode: "transcript"` for a raw speech transcript. |
+| `get_job`           | Retrieve the overall status, progress by stage for each part, errors, and the absolute local `output_path` of each generated document.                                                                                                                                                                                   |
+| `cancel_job`        | Cancel an entire task or selected `part_ids`. Completed files are kept.                                                                                                                                                                                                                                                  |
 
 ---
 
@@ -101,8 +101,8 @@ Save your model settings in the desktop app, then run `lectavia-cli` under the s
 ### Examples
 
 ```powershell
-# Transcribe a local video with custom editing instructions and an output directory.
-lectavia-cli "./lesson.mp4" -o "D:/Notes" --instructions "Group the content by topic, keep key terms, and end with review questions."
+# Transcribe a local audio file with custom editing instructions and an output directory.
+lectavia-cli "./lesson.m4a" -o "D:/Notes" --instructions "Group the content by topic, keep key terms, and end with review questions."
 
 # Process parts 1 and 3 of a Bilibili video and save them as plain text.
 lectavia-cli "https://www.bilibili.com/video/BV1xx411c7mD" --parts "1,3" --format txt
@@ -113,17 +113,17 @@ lectavia-cli "https://www.youtube.com/watch?v=dQw4w9WgXcQ" --instructions-file "
 
 ### Options
 
-Syntax is `lectavia-cli [options] <video-path-or-url>`.
+Syntax is `lectavia-cli [options] <source>`.
 
-| Option | Description |
-| :--- | :--- |
-| `<video-path-or-url>` | Required. A local video path or an HTTPS link to Bilibili (including short links) or YouTube. |
+| Option                         | Description                                                                                                                                                     |
+| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<source>`                     | Required. A local audio or video file path or an HTTPS link to Bilibili (including short links) or YouTube.                                                     |
 | `-o, --output-dir <directory>` | An existing, writable output directory. Defaults to the current working directory. For multipart videos, Lectavia creates a subdirectory named after the video. |
-| `--format <md\|txt>` | Output format. Defaults to `md`. |
-| `--parts <numbers>` | Bilibili only. Comma-separated part numbers such as `"1,3"`. If omitted, Lectavia uses the link's `?p=` value or defaults to part 1. |
-| `--instructions <text>` | Additional editing instructions. |
-| `--instructions-file <file>` | Read editing instructions from a UTF-8 file. Mutually exclusive with `--instructions`. |
-| `--lang <zh-CN\|ja\|en>` | Language for built-in prompts, file labels, and terminal progress. Defaults to `zh-CN`. |
+| `--format <md\|txt>`           | Output format. Defaults to `md`.                                                                                                                                |
+| `--parts <numbers>`            | Bilibili only. Comma-separated part numbers such as `"1,3"`. If omitted, Lectavia uses the link's `?p=` value or defaults to part 1.                            |
+| `--instructions <text>`        | Additional editing instructions.                                                                                                                                |
+| `--instructions-file <file>`   | Read editing instructions from a UTF-8 file. Mutually exclusive with `--instructions`.                                                                          |
+| `--lang <zh-CN\|ja\|en>`       | Language for built-in prompts, file labels, and terminal progress. Defaults to `zh-CN`.                                                                         |
 
 The CLI prints one generated document path per line to `stdout` and prints progress and errors to `stderr`, so shell and PowerShell pipelines can capture the output paths. The exit code is `0` when all parts succeed, `1` when the run fails or any part fails, and `2` for invalid arguments.
 

@@ -2,6 +2,38 @@ export type VideoSource =
   | { kind: "bilibili" | "youtube"; url: string }
   | { kind: "local"; path: string };
 
+const localAudioExtensions = [
+  "mp3",
+  "wav",
+  "m4a",
+  "aac",
+  "flac",
+  "ogg",
+  "oga",
+  "opus",
+  "wma",
+  "aiff",
+  "aif",
+  "m4b",
+];
+
+export const localMediaExtensions = [
+  "mp4",
+  "mkv",
+  "webm",
+  "mov",
+  "m4v",
+  "avi",
+  ...localAudioExtensions,
+];
+
+export function isLocalAudio(path: string): boolean {
+  const dot = path.lastIndexOf(".");
+  return (
+    dot >= 0 && localAudioExtensions.includes(path.slice(dot + 1).toLowerCase())
+  );
+}
+
 export function parseVideoLink(input: string): VideoSource | null {
   for (const [link] of input.matchAll(
     /https:\/\/[^\s<>"'()「」『』【】《》（），。！？、；：]+/gi,

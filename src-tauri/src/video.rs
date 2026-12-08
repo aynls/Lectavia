@@ -36,7 +36,7 @@ pub fn parse_source(input: PathBuf) -> Result<MediaSource, AppError> {
     }
     let path = path::absolute(input).map_err(|error| AppError::detail("cli.path", error))?;
     if !path.is_file() {
-        return Err("error.localVideoMissing".into());
+        return Err("error.localMediaMissing".into());
     }
     Ok(MediaSource::Local { path })
 }

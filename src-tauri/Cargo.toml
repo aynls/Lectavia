@@ -1,7 +1,7 @@
 [package]
 name = "lectavia"
 version = "0.1.1"
-description = "Transcribe and organize videos into editable documents."
+description = "Transcribe and organize audio and video into editable documents."
 license = "MIT"
 edition = "2024"
 default-run = "lectavia"

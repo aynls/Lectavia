@@ -25,7 +25,7 @@ struct Lectavia {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct InspectVideo {
-    /// Local video path or HTTPS Bilibili / YouTube video URL.
+    /// Local audio or video file path, or HTTPS Bilibili / YouTube video URL.
     video: String,
 }
 
@@ -55,13 +55,16 @@ fn response<T: Serialize>(result: Result<T, AppError>) -> CallToolResult {
 
 #[tool_router]
 impl Lectavia {
-    #[tool(description = "Inspect video metadata and available Bilibili parts.")]
+    #[tool(
+        description = "Inspect a local audio or video file or an online video. List any available Bilibili parts."
+    )]
     async fn inspect_video(&self, Parameters(input): Parameters<InspectVideo>) -> CallToolResult {
         response(self.tasks.inspect_video(input.video).await)
     }
 
     #[tool(
-        description = "Generate local md or txt files. Supply video (with optional Bilibili parts) or transcript_paths. \
+        description = "Generate local md or txt files. Supply a local audio or video file path or an online video URL in video, \
+                       or pass existing transcript_paths. Use parts only for Bilibili videos. \
                        Document mode automatically uses Lectavia's built-in editing prompt. Pass instructions only \
                        when the user asks for extra editing requirements. For speech recognition only, use transcript \
                        mode and omit instructions. Returns job_id immediately. Poll get_job for output paths and read \

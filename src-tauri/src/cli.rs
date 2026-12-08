@@ -26,12 +26,12 @@ use crate::{
 #[command(
     name = "lectavia-cli",
     version,
-    about = "Transcribe one video into a document without opening Lectavia."
+    about = "Transcribe audio or video into a document without opening Lectavia."
 )]
 struct Args {
-    /// Bilibili or YouTube URL, or the path to a local video
-    #[arg(value_name = "VIDEO")]
-    video: PathBuf,
+    /// Bilibili or YouTube URL, or the path to a local audio or video file
+    #[arg(value_name = "SOURCE")]
+    source: PathBuf,
 
     /// Existing output directory
     #[arg(short, long, default_value = ".")]
@@ -121,7 +121,7 @@ fn report(text: &str) {
 
 async fn generate(args: Args) -> Result<ExitCode, AppError> {
     let locale = args.lang;
-    let source = parse_source(args.video)?;
+    let source = parse_source(args.source)?;
     if !args.parts.is_empty() && !matches!(source, MediaSource::Bilibili { .. }) {
         return Err("cli.partsUnsupported".into());
     }

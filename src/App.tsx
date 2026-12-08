@@ -54,7 +54,12 @@ import {
   type TaskRecovery,
   type OutputFormat,
 } from "./tasks";
-import { parseVideoLink, type VideoSource } from "./video-source";
+import {
+  isLocalAudio,
+  localMediaExtensions,
+  parseVideoLink,
+  type VideoSource,
+} from "./video-source";
 import logoUrl from "../design/lectavia-logo.svg";
 import "./App.css";
 
@@ -153,6 +158,8 @@ export default function App({
   );
   const selected = new Set(selectedParts);
   const localMedia = media?.source.kind === "local";
+  const localAudio =
+    media?.source.kind === "local" && isLocalAudio(media.source.path);
   const folderReady = folderStatus === "ready" && Boolean(folder);
   const modelReadiness = {
     asr: modelReady(settings?.asr),
@@ -179,7 +186,7 @@ export default function App({
             : "workspace.need.reselectFile"
           : sourceMode === "link" && link.trim()
             ? "workspace.need.parse"
-            : "workspace.need.video",
+            : "workspace.need.source",
       ),
     );
   } else if (selected.size === 0) {
@@ -327,7 +334,7 @@ export default function App({
     target.focus();
   }
 
-  async function chooseVideo() {
+  async function chooseLocalMedia() {
     const revision = workspaceRevision.current;
     try {
       const path = await open({
@@ -336,7 +343,7 @@ export default function App({
         filters: [
           {
             name: t("media.fileFilter"),
-            extensions: ["mp4", "mkv", "webm", "mov", "m4v", "avi"],
+            extensions: localMediaExtensions,
           },
         ],
       });
@@ -347,7 +354,7 @@ export default function App({
       }
     } catch {
       if (revision !== workspaceRevision.current) return;
-      setSourceError(message("error.openVideoDialog"));
+      setSourceError(message("error.openMediaDialog"));
     }
   }
 
@@ -752,7 +759,7 @@ export default function App({
                       onFocus={() => setFocusedSourceTab("local")}
                       onClick={() => switchSource("local")}
                     >
-                      <Icon name="video" />
+                      <Icon name="folder" />
                       {t("media.localTab")}
                     </button>
                   </div>
@@ -811,11 +818,11 @@ export default function App({
                       <button
                         type="button"
                         className="local-picker"
-                        onClick={chooseVideo}
+                        onClick={chooseLocalMedia}
                         disabled={!desktop}
                       >
                         <span className="local-picker-icon">
-                          <Icon name="video" />
+                          <Icon name="folder" />
                         </span>
                         <span className="local-picker-copy">
                           <strong>
@@ -860,7 +867,7 @@ export default function App({
                         )}
                         {!media.thumbnail && (
                           <span className="media-fallback">
-                            <Icon name="video" />
+                            <Icon name={localAudio ? "waveform" : "video"} />
                           </span>
                         )}
                         <div className="media-title">
@@ -886,7 +893,11 @@ export default function App({
                           <p className="muted">
                             {media.uploader ??
                               (localMedia
-                                ? t("media.local")
+                                ? t(
+                                    localAudio
+                                      ? "media.localAudio"
+                                      : "media.localVideo",
+                                  )
                                 : t("media.partsCount", {
                                     count: media.parts.length,
                                   }))}

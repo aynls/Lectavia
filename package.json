@@ -35,5 +35,5 @@
     "vite": "^8.0.16"
   },
   "packageManager": "pnpm@11.18.0",
-  "description": "Transcribe and organize videos into editable documents."
+  "description": "Transcribe and organize audio and video into editable documents."
 }

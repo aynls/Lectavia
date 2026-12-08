@@ -38,7 +38,7 @@ pub(crate) enum Mode {
 pub(crate) struct GenerationRequest {
     /// Unique ID for the submission. Reuse the same value when resending it.
     pub request_id: String,
-    /// Local video path or HTTPS Bilibili / YouTube video URL.
+    /// Local audio or video file path, or HTTPS Bilibili / YouTube video URL.
     pub video: Option<String>,
     /// One-based Bilibili part numbers. Defaults to the URL's p parameter or first part.
     pub parts: Option<Vec<u32>>,
