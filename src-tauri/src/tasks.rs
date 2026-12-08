@@ -179,6 +179,13 @@ impl Part {
     }
 }
 
+#[derive(PartialEq)]
+enum JobVisibility {
+    Desktop,
+    Mcp,
+    Hidden,
+}
+
 struct Job {
     id: String,
     request: Arc<GenerationRequest>,
@@ -188,6 +195,7 @@ struct Job {
     preparation: Progress,
     parts: Vec<Part>,
     target: Arc<OutputTarget>,
+    visibility: JobVisibility,
 }
 
 impl Job {
@@ -381,10 +389,11 @@ impl Tasks {
         Ok(VideoPreview::from(&result))
     }
 
-    pub(crate) fn submit(
+    fn submit(
         &self,
         request: GenerationRequest,
         prompt_name: Option<String>,
+        visibility: JobVisibility,
     ) -> Result<String, AppError> {
         request.validate()?;
         let mut queue = self.0.queue.lock().unwrap();
@@ -413,11 +422,17 @@ impl Tasks {
             preparation: Progress::default(),
             parts: Vec::new(),
             target: Arc::default(),
+            visibility,
         });
         queue.pending.push_back(Pending::Preparing(id.clone()));
         self.drain(&mut queue);
         self.changed();
         Ok(id)
+    }
+
+    #[cfg(feature = "mcp")]
+    pub(crate) fn submit_mcp(&self, request: GenerationRequest) -> Result<String, AppError> {
+        self.submit(request, None, JobVisibility::Mcp)
     }
 
     #[cfg(feature = "mcp")]
@@ -437,13 +452,26 @@ impl Tasks {
 
     fn remove(&self, id: Option<&str>) {
         let mut queue = self.0.queue.lock().unwrap();
+        let mut discarded_requests = Vec::new();
         queue.jobs.retain_mut(|job| {
-            let remove = id.is_none_or(|id| job.id == id);
-            if remove {
-                let _ = job.cancel(None);
+            if job.visibility == JobVisibility::Hidden || id.is_some_and(|id| job.id != id) {
+                return true;
             }
-            !remove
+            let _ = job.cancel(None);
+            if job.visibility == JobVisibility::Mcp {
+                job.visibility = JobVisibility::Hidden;
+                for part in &mut job.parts {
+                    part.release_checkpoints();
+                }
+                true
+            } else {
+                discarded_requests.push(job.request.request_id.clone());
+                false
+            }
         });
+        for request_id in discarded_requests {
+            queue.requests.remove(&request_id);
+        }
         queue
             .pending
             .retain(|work| id.is_some_and(|id| id != work.job_id()));
@@ -462,6 +490,9 @@ impl Tasks {
             return Err("error.taskCancelled".into());
         }
         let job = queue.job_mut(id)?;
+        if job.visibility == JobVisibility::Hidden {
+            return Ok(false);
+        }
         if part.is_none() && job.status().unfinished() {
             return Ok(false);
         }

@@ -73,13 +73,13 @@ impl Lectavia {
     ) -> CallToolResult {
         response(
             self.tasks
-                .submit(input, None)
+                .submit_mcp(input)
                 .map(|id| json!({ "job_id": id })),
         )
     }
 
     #[tool(
-        description = "Get task status, per-part progress, errors and absolute output_path values. Read completed files directly using their paths."
+        description = "Get task status, per-part progress, errors and absolute output_path values. Read completed files directly using their paths. MCP jobs remain queryable until Lectavia exits, even after their cards are removed."
     )]
     fn get_job(&self, Parameters(input): Parameters<JobId>) -> CallToolResult {
         response(self.tasks.get(&input.job_id))

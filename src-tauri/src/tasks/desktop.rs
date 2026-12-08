@@ -3,7 +3,7 @@ use std::{fs, io, path::Path};
 use serde::Serialize;
 use tauri::{App, Emitter, Manager, State, async_runtime};
 
-use super::{GenerationRequest, JobSnapshot, Tasks};
+use super::{GenerationRequest, JobSnapshot, JobVisibility, Tasks};
 use crate::{error::AppError, media::MediaTools, video::VideoPreview};
 
 const CONCURRENCY_MAX: u64 = 9_007_199_254_740_991;
@@ -83,7 +83,7 @@ pub(crate) async fn submit_task(
     request: GenerationRequest,
     prompt_name: Option<String>,
 ) -> Result<String, AppError> {
-    tasks.submit(request, prompt_name)
+    tasks.submit(request, prompt_name, JobVisibility::Desktop)
 }
 
 #[tauri::command]
@@ -95,6 +95,7 @@ pub(crate) fn list_tasks(tasks: State<'_, Tasks>) -> Vec<JobSnapshot> {
         .unwrap()
         .jobs
         .iter()
+        .filter(|job| job.visibility != JobVisibility::Hidden)
         .map(super::Job::snapshot)
         .collect()
 }
