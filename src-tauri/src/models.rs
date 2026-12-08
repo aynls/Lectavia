@@ -269,6 +269,29 @@ async fn transcribe_audio_chunk(
         .ok_or_else(|| "error.transcriptionMissing".into())
 }
 
+pub(crate) async fn transcribe_chunk(
+    cache: &Path,
+    connection: &AsrConnection,
+    path: &Path,
+    index: usize,
+) -> Result<String, AppError> {
+    transcribe_audio_chunk(cache, connection, path)
+        .await
+        .map_err(|error| {
+            AppError::from("error.transcriptionChunk")
+                .with("number", index + 1)
+                .with("cause", json!(error))
+        })
+}
+
+pub(crate) fn join_transcript(mut chunks: Vec<String>) -> Result<String, AppError> {
+    chunks.retain(|text| !text.is_empty());
+    if chunks.is_empty() {
+        return Err("error.noSpeech".into());
+    }
+    Ok(chunks.join("\n\n"))
+}
+
 pub async fn transcribe(
     cache: &Path,
     files: &[PathBuf],
@@ -276,21 +299,9 @@ pub async fn transcribe(
 ) -> Result<String, AppError> {
     let mut transcript = Vec::new();
     for (index, path) in files.iter().enumerate() {
-        let text = transcribe_audio_chunk(cache, connection, path)
-            .await
-            .map_err(|error| {
-                AppError::from("error.transcriptionChunk")
-                    .with("number", index + 1)
-                    .with("cause", json!(error))
-            })?;
-        if !text.is_empty() {
-            transcript.push(text);
-        }
+        transcript.push(transcribe_chunk(cache, connection, path, index).await?);
     }
-    if transcript.is_empty() {
-        return Err("error.noSpeech".into());
-    }
-    Ok(transcript.join("\n\n"))
+    join_transcript(transcript)
 }
 
 #[derive(Deserialize, Serialize)]

@@ -13,7 +13,7 @@ use tokio::sync::watch;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use uuid::Uuid;
 
-use self::generation::{OutputTarget, PartInput};
+use self::generation::{OutputTarget, PartInput, TranscriptionCheckpoint};
 use crate::{
     error::AppError,
     locale::Locale,
@@ -149,6 +149,7 @@ struct Part {
     input: Arc<PartInput>,
     progress: Progress,
     audio: Option<Arc<PreparedAudio>>,
+    transcription: Option<TranscriptionCheckpoint>,
     transcript: Option<Arc<str>>,
     material: Option<Arc<str>>,
     output_path: Option<String>,
@@ -162,6 +163,7 @@ impl Part {
             input: Arc::new(input),
             progress: Progress::default(),
             audio: None,
+            transcription: None,
             transcript: None,
             material: None,
             output_path: None,
@@ -171,6 +173,7 @@ impl Part {
 
     fn release_checkpoints(&mut self) {
         self.audio = None;
+        self.transcription = None;
         self.transcript = None;
         self.material = None;
     }

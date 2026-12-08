@@ -10,11 +10,16 @@ use crate::{
     error::AppError,
     locale::Locale,
     media::{MediaSource, prepare_audio},
-    models::{OrganizationOptions, organize, transcribe},
+    models::{OrganizationOptions, join_transcript, organize, transcribe_chunk},
     output::{OutputLabels, create_output_directory, prepare_output, validate_output_directory},
-    settings::read_model_settings,
+    settings::{AsrConnection, read_model_settings},
     video::{VideoPreview, choose_parts, inspect, parse_source},
 };
+
+pub(super) struct TranscriptionCheckpoint {
+    connection: Arc<AsrConnection>,
+    chunks: Vec<String>,
+}
 
 pub(super) struct PreparedJob {
     pub title: String,
@@ -294,18 +299,8 @@ impl Tasks {
                         audio
                     }
                 };
-                self.part(id, index, |part| {
-                    part.progress.phase = Some(Phase::Transcription)
-                })?;
-                match transcribe(cache, &audio.files, &settings.asr).await {
-                    Ok(text) => text,
-                    Err(error) => {
-                        if unusable_audio(&error) {
-                            self.part(id, index, |part| part.audio = None)?;
-                        }
-                        return Err(error);
-                    }
-                }
+                self.transcribe_prepared(id, index, &audio.files, settings.asr)
+                    .await?
             }
             Input::Transcript(path) => {
                 self.part(id, index, |part| {
@@ -330,6 +325,50 @@ impl Tasks {
             part.transcript = Some(text.clone());
         })?;
         Ok(text)
+    }
+
+    async fn transcribe_prepared(
+        &self,
+        id: &str,
+        index: usize,
+        files: &[PathBuf],
+        connection: AsrConnection,
+    ) -> Result<String, AppError> {
+        let connection = Arc::new(connection);
+        let completed = self.part(id, index, |part| {
+            part.progress.phase = Some(Phase::Transcription);
+            if part
+                .transcription
+                .as_ref()
+                .is_none_or(|checkpoint| checkpoint.connection != connection)
+            {
+                part.transcription = Some(TranscriptionCheckpoint {
+                    connection: connection.clone(),
+                    chunks: Vec::new(),
+                });
+            }
+            part.transcription.as_ref().unwrap().chunks.len()
+        })?;
+        for (chunk_index, path) in files.iter().enumerate().skip(completed) {
+            let text =
+                match transcribe_chunk(self.0.cache.path(), &connection, path, chunk_index).await {
+                    Ok(text) => text,
+                    Err(error) => {
+                        if unusable_audio(&error) {
+                            self.part(id, index, |part| {
+                                part.audio = None;
+                                part.transcription = None;
+                            })?;
+                        }
+                        return Err(error);
+                    }
+                };
+            self.part(id, index, |part| {
+                part.transcription.as_mut().unwrap().chunks.push(text);
+            })?;
+        }
+        let chunks = self.part(id, index, |part| part.transcription.take().unwrap().chunks)?;
+        join_transcript(chunks)
     }
 }
 

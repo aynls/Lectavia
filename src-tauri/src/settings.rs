@@ -80,7 +80,7 @@ pub async fn save_audio_chunk_seconds(seconds: String) -> Result<String, AppErro
     .map_err(|_| "error.saveAudioChunkSeconds".into())
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelConnection {
     pub base_url: String,
@@ -128,7 +128,7 @@ pub enum AsrProvider {
     Custom,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 pub struct AsrConnection {
     #[serde(default)]
     pub provider: AsrProvider,
