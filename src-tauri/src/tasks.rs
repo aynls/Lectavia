@@ -178,6 +178,16 @@ impl Part {
         self.transcript = None;
         self.material = None;
     }
+
+    fn exportable_transcript(&self) -> Option<&Arc<str>> {
+        if self.progress.status == Status::Failed
+            && matches!(self.progress.phase, Some(Phase::Organization))
+        {
+            self.transcript.as_ref()
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(PartialEq)]
@@ -276,6 +286,7 @@ impl Job {
                     status: part.progress.status,
                     phase: part.progress.phase,
                     transcription_progress: part.transcription_progress(),
+                    can_export_transcript: part.exportable_transcript().is_some(),
                     error: part.progress.error.clone(),
                     output_path: part.output_path.clone(),
                     output_directory: part.output_directory.clone(),
@@ -306,6 +317,7 @@ struct PartSnapshot {
     phase: Option<Phase>,
     #[serde(skip_serializing_if = "Option::is_none")]
     transcription_progress: Option<TranscriptionProgress>,
+    can_export_transcript: bool,
     error: Option<AppError>,
     output_path: Option<String>,
     output_directory: Option<String>,

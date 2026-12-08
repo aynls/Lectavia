@@ -7,6 +7,7 @@ import {
 } from "react";
 import { StackSimpleIcon } from "@phosphor-icons/react/dist/csr/StackSimple";
 import { invoke } from "@tauri-apps/api/core";
+import { open as choosePath } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import { errorMessage, renderMessage, type Message } from "./i18n";
@@ -53,11 +54,15 @@ function TaskOutput({
   path,
   folder,
   describedBy,
+  transcript,
+  notice,
   children,
 }: {
   path?: string;
   folder?: string;
   describedBy?: string;
+  transcript?: boolean;
+  notice?: string;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -86,6 +91,11 @@ function TaskOutput({
 
   return (
     <div className="task-output">
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
       <div className="task-actions">
         {path && (
           <button
@@ -96,7 +106,13 @@ function TaskOutput({
             onClick={() => void open("document")}
           >
             <Icon name="document" />
-            {t(opening === "document" ? "task.opening" : "task.openDocument")}
+            {t(
+              opening === "document"
+                ? "task.opening"
+                : transcript
+                  ? "task.openTranscript"
+                  : "task.openDocument",
+            )}
           </button>
         )}
         {location && (
@@ -133,6 +149,74 @@ function TaskOutput({
         </details>
       )}
     </div>
+  );
+}
+
+function TaskTranscriptExport({
+  jobId,
+  part,
+  describedBy,
+}: {
+  jobId: string;
+  part: TaskPart;
+  describedBy?: string;
+}) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [path, setPath] = useState<string>();
+  const [error, setError] = useState<Message>();
+
+  async function saveTranscript() {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const directory = await choosePath({
+        title: t("output.chooseDialog"),
+        directory: true,
+        multiple: false,
+      });
+      if (directory) {
+        setPath(
+          await invoke<string>("export_task_transcript", {
+            jobId,
+            partId: part.id,
+            directory,
+          }),
+        );
+      }
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!part.canExportTranscript && !path && !error) return null;
+  return (
+    <>
+      <TaskOutput
+        path={path}
+        describedBy={describedBy}
+        notice={path ? t("task.transcriptSaved") : undefined}
+        transcript
+      >
+        {part.canExportTranscript && (
+          <button
+            type="button"
+            disabled={saving}
+            aria-describedby={describedBy}
+            onClick={() => void saveTranscript()}
+          >
+            {t(saving ? "task.savingTranscript" : "task.saveTranscript")}
+          </button>
+        )}
+      </TaskOutput>
+      {error && (
+        <p className="error task-error" role="alert">
+          {renderMessage(t, error)}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -434,6 +518,11 @@ function TaskCard({
                       )}
                     </TaskOutput>
                   )}
+                  <TaskTranscriptExport
+                    jobId={task.id}
+                    part={part}
+                    describedBy={partTitleId}
+                  />
                 </li>
               );
             })}
@@ -449,6 +538,7 @@ function TaskCard({
       <TaskOutput path={singlePart?.outputPath} folder={task.outputDirectory}>
         {actions}
       </TaskOutput>
+      {singlePart && <TaskTranscriptExport jobId={task.id} part={singlePart} />}
       {recoveryError && (
         <p className="error task-error" role="alert">
           {renderMessage(t, recoveryError)}

@@ -50,6 +50,7 @@ interface JobPart {
   status: PartStatus;
   phase: Phase | null;
   transcription_progress?: TranscriptionProgress;
+  can_export_transcript: boolean;
   error: Message | null;
   output_path: string | null;
   output_directory: string | null;
@@ -73,6 +74,7 @@ export interface TaskPart {
   readonly status: PartStatus;
   readonly phase?: Phase;
   readonly transcriptionProgress?: TranscriptionProgress;
+  readonly canExportTranscript: boolean;
   readonly error?: Message;
   readonly outputPath?: string;
 }
@@ -177,6 +179,7 @@ function presentTask(job: JobSnapshot): Task {
       status: part.status,
       phase: part.phase ?? undefined,
       transcriptionProgress: part.transcription_progress,
+      canExportTranscript: part.can_export_transcript,
       error: part.error ?? undefined,
       outputPath: part.output_path ?? undefined,
     };

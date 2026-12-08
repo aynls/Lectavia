@@ -148,3 +148,13 @@ pub(crate) async fn retry_task(
 ) -> Result<bool, AppError> {
     tasks.retry(&job_id, part_id, output_directory)
 }
+
+#[tauri::command]
+pub(crate) async fn export_task_transcript(
+    tasks: State<'_, Tasks>,
+    job_id: String,
+    part_id: String,
+    directory: String,
+) -> Result<String, AppError> {
+    tasks.export_transcript(&job_id, &part_id, directory).await
+}

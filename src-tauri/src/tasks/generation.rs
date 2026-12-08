@@ -11,7 +11,10 @@ use crate::{
     locale::Locale,
     media::{MediaSource, prepare_audio},
     models::{OrganizationOptions, join_transcript, organize, transcribe_chunk},
-    output::{OutputLabels, create_output_directory, prepare_output, validate_output_directory},
+    output::{
+        OutputFormat, OutputLabels, PendingOutput, create_output_directory, prepare_output,
+        validate_output_directory,
+    },
     settings::{AsrConnection, read_audio_chunk_seconds, read_model_settings},
     video::{VideoPreview, choose_parts, inspect, parse_source},
 };
@@ -66,6 +69,32 @@ impl PartInput {
             .clone()
             .or_else(|| self.part_label(locale))
             .unwrap_or_else(|| self.video_title.clone())
+    }
+
+    fn prepare_output(
+        &self,
+        directory: &str,
+        text: &str,
+        locale: Locale,
+        format: OutputFormat,
+        mode: Mode,
+    ) -> Result<PendingOutput, AppError> {
+        prepare_output(
+            directory,
+            &self.output_title(locale),
+            format.as_str(),
+            text,
+            self.number.filter(|_| self.multipart),
+            OutputLabels {
+                fallback_title: locale.text("output.fallbackTitle").into(),
+                document_suffix: locale
+                    .text(match mode {
+                        Mode::Document => "output.suffix",
+                        Mode::Transcript => "output.transcriptSuffix",
+                    })
+                    .into(),
+            },
+        )
     }
 }
 
@@ -263,26 +292,51 @@ impl Tasks {
             .await?;
         let folder = input.multipart.then(|| directory.clone());
         let pending = tokio::task::spawn_blocking(move || {
-            prepare_output(
+            input.prepare_output(
                 &directory,
-                &input.output_title(locale),
-                request.format().as_str(),
                 &material,
-                input.number.filter(|_| input.multipart),
-                OutputLabels {
-                    fallback_title: locale.text("output.fallbackTitle").into(),
-                    document_suffix: locale
-                        .text(match request.mode {
-                            Mode::Document => "output.suffix",
-                            Mode::Transcript => "output.transcriptSuffix",
-                        })
-                        .into(),
-                },
+                locale,
+                request.format(),
+                request.mode,
             )
         })
         .await
         .map_err(|error| AppError::detail("error.outputWrite", error))??;
         self.publish(id, index, pending, folder)
+    }
+
+    pub(super) async fn export_transcript(
+        &self,
+        id: &str,
+        part_id: &str,
+        directory: String,
+    ) -> Result<String, AppError> {
+        let (input, text, locale) = {
+            let queue = self.0.queue.lock().unwrap();
+            let job = queue.job(id)?;
+            let part = job
+                .parts
+                .iter()
+                .find(|part| part.id == part_id)
+                .ok_or("mcp.partIds")?;
+            let text = part
+                .exportable_transcript()
+                .ok_or("error.noTranscriptToExport")?;
+            (part.input.clone(), text.clone(), job.request.locale())
+        };
+        tokio::task::spawn_blocking(move || {
+            input
+                .prepare_output(
+                    &directory,
+                    &text,
+                    locale,
+                    OutputFormat::Txt,
+                    Mode::Transcript,
+                )?
+                .publish()
+        })
+        .await
+        .map_err(|error| AppError::detail("error.outputWrite", error))?
     }
 
     async fn transcript(

@@ -50,6 +50,7 @@ pub fn run() {
             tasks::desktop::cancel_task,
             tasks::desktop::remove_tasks,
             tasks::desktop::retry_task,
+            tasks::desktop::export_task_transcript,
             models::list_models,
             output::validate_output_directory,
             output::open_output,
