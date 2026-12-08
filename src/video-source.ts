@@ -3,12 +3,13 @@ export type VideoSource =
   | { kind: "local"; path: string };
 
 export function parseVideoLink(input: string): VideoSource | null {
-  const value = input.trim();
-  const source = parseHttpsVideoLink(value);
-  if (source) return source;
-
-  const start = value.indexOf("https://");
-  return start > 0 ? parseHttpsVideoLink(value.slice(start)) : null;
+  for (const [link] of input.matchAll(
+    /https:\/\/[^\s<>"'()「」『』【】《》（），。！？、；：]+/gi,
+  )) {
+    const source = parseHttpsVideoLink(link.replace(/[.,;!\]}]+$/, ""));
+    if (source) return source;
+  }
+  return null;
 }
 
 function parseHttpsVideoLink(value: string): VideoSource | null {
