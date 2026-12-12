@@ -1002,50 +1002,6 @@ button.generate[aria-disabled="true"] {
   overflow-wrap: anywhere;
 }
 
-.settings-advanced summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.625rem;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: var(--radius-inner);
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 550;
-  transition: color 140ms ease;
-}
-
-.settings-advanced summary::-webkit-details-marker {
-  display: none;
-}
-
-.settings-advanced summary:hover {
-  color: var(--accent-text);
-}
-
-.settings-advanced summary .icon {
-  width: 0.875rem;
-  height: 0.875rem;
-  rotate: -90deg;
-}
-
-.settings-advanced[open] summary .icon {
-  rotate: 0deg;
-}
-
-.advanced-selection {
-  min-width: 0;
-  margin-inline-start: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 400;
-}
-
 .actions {
   flex-wrap: wrap;
 }
@@ -1506,12 +1462,6 @@ button.generate[aria-disabled="true"] {
   margin-block-start: 0.375rem;
 }
 
-.settings-advanced {
-  margin-top: 0.625rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--line);
-}
-
 .settings-actions {
   justify-content: flex-end;
 }
@@ -1711,10 +1661,6 @@ button.preset-delete:is(:hover, :focus-visible):not(:disabled) {
     animation: loading-pulse 1.4s ease-in-out infinite alternate;
   }
 
-  .settings-advanced summary .icon {
-    transition: rotate 160ms var(--ease-out);
-  }
-
   @keyframes enter {
     from {
       opacity: 0;
@@ -1888,8 +1834,7 @@ button.preset-delete:is(:hover, :focus-visible):not(:disabled) {
   }
 }
 
-button:focus-visible:not(:disabled),
-.settings-advanced summary:focus-visible {
+button:focus-visible:not(:disabled) {
   border-color: var(--accent-text);
   background-color: var(--accent-soft);
   color: var(--accent-text);
