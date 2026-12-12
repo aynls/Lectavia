@@ -32,6 +32,7 @@ tauri-build = { version = "2", optional = true , features = [] }
 [dependencies]
 axum = { version = "0.8", optional = true, default-features = false, features = ["http1", "tokio"] }
 dirs = "7"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 interprocess = { version = "2.4", features = ["tokio"], optional = true }
 rmcp = { version = "3.11", optional = true, default-features = false, features = ["server", "macros", "transport-io"] }
 schemars = { version = "1", optional = true }

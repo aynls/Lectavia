@@ -5,11 +5,13 @@ use std::{
 };
 
 use crate::{
+    concurrency,
     error::AppError,
     locale::Locale,
     output::OutputFormat,
     settings::{AsrConnection, AsrProvider, ModelConnection},
 };
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use reqwest::{
     Client, RequestBuilder, Response, StatusCode, Url,
     header::HeaderValue,
@@ -177,6 +179,7 @@ pub async fn list_models(
     if api_key.is_empty() {
         return Err("error.apiKey".into());
     }
+    let _permit = concurrency::acquire().await;
     let task = "model.providerCatalog";
     let request = client()?
         .get(url)
@@ -270,19 +273,44 @@ async fn transcribe_audio_chunk(
         .ok_or_else(|| "error.transcriptionMissing".into())
 }
 
-pub(crate) async fn transcribe_chunk(
+pub(crate) async fn transcribe_chunks(
     cache: &Path,
+    files: &[PathBuf],
     connection: &AsrConnection,
-    path: &Path,
-    index: usize,
-) -> Result<String, AppError> {
-    transcribe_audio_chunk(cache, connection, path)
-        .await
-        .map_err(|error| {
-            AppError::from("error.transcriptionChunk")
-                .with("number", index + 1)
-                .with("cause", json!(error))
-        })
+    pending: impl IntoIterator<Item = usize>,
+    mut save: impl FnMut(usize, String) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    let mut pending = pending.into_iter().peekable();
+    let mut running = FuturesUnordered::new();
+    let mut failure = None;
+    // Queue just one permit per part. On failure, finish already submitted
+    // requests so their results remain available for a retry.
+    loop {
+        let can_start = failure.is_none() && pending.peek().is_some();
+        if running.is_empty() && !can_start {
+            return failure.map_or(Ok(()), Err);
+        }
+        tokio::select! {
+            biased;
+            Some((index, result)) = running.next(), if !running.is_empty() => {
+                match result {
+                    Ok(text) => save(index, text)?,
+                    Err(error) => {
+                        failure.get_or_insert_with(|| AppError::from("error.transcriptionChunk")
+                            .with("number", index + 1)
+                            .with("cause", json!(error)));
+                    }
+                }
+            }
+            permit = concurrency::acquire(), if can_start => {
+                let index = pending.next().unwrap();
+                running.push(async move {
+                    let _permit = permit;
+                    (index, transcribe_audio_chunk(cache, connection, &files[index]).await)
+                });
+            }
+        }
+    }
 }
 
 pub(crate) fn join_transcript(mut chunks: Vec<String>) -> Result<String, AppError> {
@@ -298,10 +326,12 @@ pub async fn transcribe(
     files: &[PathBuf],
     connection: &AsrConnection,
 ) -> Result<String, AppError> {
-    let mut transcript = Vec::new();
-    for (index, path) in files.iter().enumerate() {
-        transcript.push(transcribe_chunk(cache, connection, path, index).await?);
-    }
+    let mut transcript = vec![String::new(); files.len()];
+    transcribe_chunks(cache, files, connection, 0..files.len(), |index, text| {
+        transcript[index] = text;
+        Ok(())
+    })
+    .await?;
     join_transcript(transcript)
 }
 
@@ -337,6 +367,7 @@ async fn complete_text(
         messages,
         reasoning_effort: connection.selected_reasoning_effort(),
     };
+    let _permit = concurrency::acquire().await;
     send_json(
         client()?.post(url).bearer_auth(api_key).json(&body),
         "model.purpose.llm",

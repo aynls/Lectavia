@@ -10,7 +10,7 @@ use crate::{
     error::AppError,
     locale::Locale,
     media::{MediaSource, prepare_audio},
-    models::{OrganizationOptions, join_transcript, organize, transcribe_chunk},
+    models::{OrganizationOptions, join_transcript, organize, transcribe_chunks},
     output::{
         OutputFormat, OutputLabels, PendingOutput, create_output_directory, prepare_output,
         validate_output_directory,
@@ -21,7 +21,8 @@ use crate::{
 
 pub(super) struct TranscriptionCheckpoint {
     connection: Arc<AsrConnection>,
-    chunks: Vec<String>,
+    chunks: Vec<Option<String>>,
+    done: usize,
 }
 
 impl Part {
@@ -30,7 +31,7 @@ impl Part {
             return None;
         }
         Some(TranscriptionProgress {
-            done: self.transcription.as_ref()?.chunks.len(),
+            done: self.transcription.as_ref()?.done,
             total: self.audio.as_ref()?.files.len(),
         })
     }
@@ -415,7 +416,7 @@ impl Tasks {
         connection: AsrConnection,
     ) -> Result<String, AppError> {
         let connection = Arc::new(connection);
-        let completed = self.part(id, index, |part| {
+        let pending = self.part(id, index, |part| {
             part.progress.phase = Some(Phase::Transcription);
             if part
                 .transcription
@@ -424,31 +425,44 @@ impl Tasks {
             {
                 part.transcription = Some(TranscriptionCheckpoint {
                     connection: connection.clone(),
-                    chunks: Vec::new(),
+                    chunks: vec![None; files.len()],
+                    done: 0,
                 });
             }
-            part.transcription.as_ref().unwrap().chunks.len()
+            part.transcription
+                .as_ref()
+                .unwrap()
+                .chunks
+                .iter()
+                .enumerate()
+                .filter_map(|(i, text)| text.is_none().then_some(i))
+                .collect::<Vec<_>>()
         })?;
-        for (chunk_index, path) in files.iter().enumerate().skip(completed) {
-            let text =
-                match transcribe_chunk(self.0.cache.path(), &connection, path, chunk_index).await {
-                    Ok(text) => text,
-                    Err(error) => {
-                        if unusable_audio(&error) {
-                            self.part(id, index, |part| {
-                                part.audio = None;
-                                part.transcription = None;
-                            })?;
-                        }
-                        return Err(error);
-                    }
-                };
-            self.part(id, index, |part| {
-                part.transcription.as_mut().unwrap().chunks.push(text);
-            })?;
+        let result = transcribe_chunks(
+            self.0.cache.path(),
+            files,
+            &connection,
+            pending,
+            |i, text| {
+                self.part(id, index, |part| {
+                    let checkpoint = part.transcription.as_mut().unwrap();
+                    checkpoint.chunks[i] = Some(text);
+                    checkpoint.done += 1;
+                })
+            },
+        )
+        .await;
+        if let Err(error) = result {
+            if unusable_audio(&error) {
+                self.part(id, index, |part| {
+                    part.audio = None;
+                    part.transcription = None;
+                })?;
+            }
+            return Err(error);
         }
         let chunks = self.part(id, index, |part| part.transcription.take().unwrap().chunks)?;
-        join_transcript(chunks)
+        join_transcript(chunks.into_iter().flatten().collect())
     }
 }
 

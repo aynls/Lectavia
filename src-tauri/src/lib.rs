@@ -1,4 +1,5 @@
 mod cli;
+mod concurrency;
 mod error;
 mod locale;
 #[cfg(all(feature = "mcp", feature = "desktop"))]

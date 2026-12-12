@@ -299,6 +299,7 @@ pub async fn fetch_bilibili_video(video_id: String) -> Result<Value, AppError> {
     let (key, value) = bilibili_id_query(&video_id).ok_or("error.bilibiliId")?;
     url.query_pairs_mut().append_pair(key, value);
 
+    let _permit = crate::concurrency::acquire().await;
     bilibili_client()?
         .get(url)
         .header(header::REFERER, "https://www.bilibili.com/")
@@ -332,6 +333,7 @@ pub async fn resolve_bilibili_short_link(url: String) -> Result<String, AppError
     if url.host_str() != Some("b23.tv") {
         return Err("error.bilibiliShortRequired".into());
     }
+    let _permit = crate::concurrency::acquire().await;
     let response = bilibili_client()?
         .get(url.clone())
         .send()

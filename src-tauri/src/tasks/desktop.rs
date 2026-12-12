@@ -4,17 +4,12 @@ use serde::Serialize;
 use tauri::{App, Emitter, Manager, State, async_runtime};
 
 use super::{GenerationRequest, JobSnapshot, JobVisibility, Tasks};
-use crate::{error::AppError, media::MediaTools, video::VideoPreview};
-
-const CONCURRENCY_MAX: u64 = 9_007_199_254_740_991;
+use crate::{concurrency, error::AppError, media::MediaTools, video::VideoPreview};
 
 pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
-    let path = app.path().app_config_dir()?.join("task-concurrency.json");
-    let limit = fs::read_to_string(&path)
-        .ok()
-        .and_then(|value| serde_json::from_str::<Option<u64>>(&value).ok())
-        .flatten()
-        .filter(|&limit| (1..=CONCURRENCY_MAX).contains(&limit));
+    let path = app.path().app_config_dir()?.join(concurrency::FILE);
+    let limit = concurrency::load(&path);
+    concurrency::set_limit(limit);
     let tasks = Tasks::new(
         MediaTools::desktop(app.handle()),
         app.config().identifier.clone(),
@@ -56,12 +51,13 @@ pub(crate) async fn set_max_concurrency(
 
 impl Tasks {
     pub(super) fn set_concurrency(&self, limit: Option<u64>) -> Result<(), AppError> {
-        if limit.is_some_and(|limit| !(1..=CONCURRENCY_MAX).contains(&limit)) {
+        if limit.is_some_and(|limit| !(1..=concurrency::MAX).contains(&limit)) {
             return Err("settings.invalidConcurrency".into());
         }
         let mut queue = self.0.queue.lock().unwrap();
         save_concurrency(&self.0.concurrency_path, limit)
             .map_err(|error| AppError::detail("settings.saveConcurrencyFailed", error))?;
+        concurrency::set_limit(limit);
         queue.limit = limit;
         self.drain(&mut queue);
         self.changed();

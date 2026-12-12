@@ -2575,6 +2575,7 @@ dependencies = [
  "axum",
  "clap",
  "dirs",
+ "futures-util",
  "interprocess",
  "keyring",
  "reqwest",

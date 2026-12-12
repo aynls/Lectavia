@@ -205,6 +205,10 @@ async fn generate(args: Args) -> Result<ExitCode, AppError> {
 #[tokio::main(flavor = "current_thread")]
 pub async fn run() -> ExitCode {
     let args = Args::parse();
+    if let Some(dir) = dirs::config_dir() {
+        let path = dir.join(APP_IDENTIFIER).join(crate::concurrency::FILE);
+        crate::concurrency::set_limit(crate::concurrency::load(&path));
+    }
     let locale = args.lang;
     match generate(args).await {
         Ok(status) => status,
